@@ -15,14 +15,55 @@
   }
 
   async function signInWithPi() {
-    if (!window.Pi) {
-      setStatus("Pi SDK غير محمّل بعد.");
-      return;
+  const btn = document.getElementById("pi-login-btn");
+
+  if (!window.Pi) {
+    setStatus("Pi SDK غير محمّل بعد.");
+    return;
+  }
+
+  try {
+    if (btn) {
+      btn.style.display = "none"; // إخفاء فوري عند الضغط
     }
 
-    try {
-      setStatus("جاري التهيئة...");
-      await window.Pi.init({ version: "2.0" });
+    setStatus("جاري التهيئة...");
+    await window.Pi.init({ version: "2.0" });
+
+    setStatus("جاري المصادقة مع Pi...");
+    const authResult = await window.Pi.authenticate(["username"], onIncompletePaymentFound);
+    const accessToken = authResult && authResult.accessToken;
+
+    if (!accessToken) {
+      throw new Error("Missing accessToken");
+    }
+
+    setStatus("جاري التحقق من الجلسة...");
+    const response = await fetch(PI_AUTH_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accessToken }),
+    });
+
+    if (!response.ok) {
+      throw new Error("Auth failed: " + response.status);
+    }
+
+    const data = await response.json();
+    piSessionToken = data.sessionToken || null;
+    piVerifiedUser = data.user || null;
+
+    const username = piVerifiedUser && piVerifiedUser.username ? piVerifiedUser.username : "Pi User";
+    setStatus("تم الدخول: " + username);
+  } catch (err) {
+    console.error(err);
+    setStatus("تعذر تسجيل الدخول.");
+    if (btn) {
+      btn.style.display = ""; // إعادة إظهار الزر ليتمكن من المحاولة مجدداً
+    }
+  }
+}
+
 
       setStatus("جاري المصادقة مع Pi...");
       const authResult = await window.Pi.authenticate(["username"], onIncompletePaymentFound);
